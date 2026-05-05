@@ -1,0 +1,103 @@
+import org.apache.hadoop.io.*;
+import org.apache.hadoop.mapreduce.Mapper;
+import java.io.IOException;
+
+public class M extends Mapper<Object, Text, Text, IntWritable> {
+    public void map(Object k, Text v, Context c) throws IOException, InterruptedException {
+        String[] p = v.toString().split(" ");
+        c.write(new Text(p[0]), new IntWritable(Integer.parseInt(p[1])));
+    }
+}
+
+
+
+
+
+33
+
+
+import org.apache.hadoop.io.*;
+import org.apache.hadoop.mapreduce.Reducer;
+import java.io.IOException;
+
+public class R extends Reducer<Text, IntWritable, Text, IntWritable> {
+    int max = 0; String user = "";
+
+    public void reduce(Text k, Iterable<IntWritable> v, Context c) {
+        int sum = 0;
+        for (IntWritable i : v) sum += i.get();
+
+        if (sum > max) {
+            max = sum;
+            user = k.toString();
+        }
+    }
+
+    protected void cleanup(Context c) throws IOException, InterruptedException {
+        c.write(new Text(user), new IntWritable(max));
+    }
+}
+
+
+
+
+
+
+3333
+
+
+
+
+import org.apache.hadoop.conf.*;
+import org.apache.hadoop.fs.*;
+import org.apache.hadoop.io.*;
+import org.apache.hadoop.mapreduce.*;
+import org.apache.hadoop.mapreduce.lib.input.*;
+import org.apache.hadoop.mapreduce.lib.output.*;
+
+public class Main {
+    public static void main(String[] a) throws Exception {
+        Job j = Job.getInstance(new Configuration(), "log");
+        j.setJarByClass(Main.class);
+
+        j.setMapperClass(M.class);
+        j.setReducerClass(R.class);
+
+        j.setOutputKeyClass(Text.class);
+        j.setOutputValueClass(IntWritable.class);
+
+        FileInputFormat.addInputPath(j, new Path(a[0]));
+        FileOutputFormat.setOutputPath(j, new Path(a[1]));
+
+        System.exit(j.waitForCompletion(true) ? 0 : 1);
+    }
+}
+
+
+# 1. Start Hadoop
+start-dfs.sh
+start-yarn.sh
+
+# 2. Create HDFS directory
+hdfs dfs -mkdir -p /user/hadoop
+
+# 3. Upload input file
+hdfs dfs -put log.txt /user/hadoop/
+
+# 4. Verify upload
+hdfs dfs -ls /user/hadoop/
+
+# 5. Compile Java files
+javac -classpath `hadoop classpath` -d . M.java R.java Main.java
+
+# 6. Create JAR file
+jar -cvf log.jar *
+
+# 7. Remove old output (if exists)
+hdfs dfs -rm -r /user/hadoop/output
+
+# 8. Run MapReduce job
+hadoop jar log.jar Main /user/hadoop/log.txt /user/hadoop/output
+
+# 9. View output
+hdfs dfs -cat /user/hadoop/output/part-r-00000

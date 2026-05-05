@@ -1,0 +1,96 @@
+import sys
+
+for line in sys.stdin:
+    line = line.strip()
+    if line.startswith("X"):   # skip header
+        continue
+
+    parts = line.split(",")
+    month = parts[2]
+    area = float(parts[-1])
+
+    print(f"{month}\t{area}")
+
+333
+
+
+import sys
+
+current = None
+total = 0
+count = 0
+
+for line in sys.stdin:
+    month, area = line.strip().split("\t")
+    area = float(area)
+
+    if month == current:
+        total += area
+        count += 1
+    else:
+        if current:
+            print(current, total/count)
+        current = month
+        total = area
+        count = 1
+
+if current:
+    print(current, total/count)
+
+
+333
+
+
+# Start Hadoop
+start-dfs.sh
+start-yarn.sh
+
+# Create directory
+hdfs dfs -mkdir -p /user/hadoop
+
+# Upload dataset
+hdfs dfs -put forestfires.csv /user/hadoop/
+
+# Run Python MapReduce
+hadoop jar $HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming*.jar \
+-input /user/hadoop/forestfires.csv \
+-output /user/hadoop/fire_output \
+-mapper mapper.py \
+-reducer reducer.py
+
+# View output
+hdfs dfs -cat /user/hadoop/fire_output/part-00000
+
+
+333
+
+
+
+-- Create DB
+CREATE DATABASE fire_db;
+USE fire_db;
+
+-- Create table
+CREATE TABLE forestfires (
+X INT, Y INT, month STRING, day STRING,
+FFMC FLOAT, DMC FLOAT, DC FLOAT, ISI FLOAT,
+temp FLOAT, RH FLOAT, wind FLOAT, rain FLOAT, area FLOAT
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ',';
+
+-- Load data
+LOAD DATA INPATH '/user/hadoop/forestfires.csv'
+INTO TABLE forestfires;
+
+-- 1. Average area per month
+SELECT month, AVG(area) FROM forestfires GROUP BY month;
+
+-- 2. Max temperature
+SELECT MAX(temp) FROM forestfires;
+
+-- 3. High fire risk
+SELECT * FROM forestfires WHERE temp > 30 AND wind > 5;
+
+-- 4. Count per day
+SELECT day, COUNT(*) FROM forestfires GROUP BY day;
